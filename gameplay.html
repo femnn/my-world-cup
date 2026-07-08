@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>我的世界杯玩法说明</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+        background: #101812;
+        color: #f7f3df;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background:
+          linear-gradient(rgba(16, 24, 18, 0.78), rgba(16, 24, 18, 0.92)),
+          repeating-linear-gradient(0deg, #6f6253 0 10px, #776b5d 10px 20px);
+      }
+      main {
+        width: min(960px, calc(100vw - 28px));
+        margin: 0 auto;
+        padding: 28px 0 44px;
+      }
+      header {
+        padding: 18px;
+        border: 4px solid #f5d54a;
+        background: rgba(15, 24, 18, 0.82);
+      }
+      h1 {
+        margin: 0 0 10px;
+        color: #111812;
+        background: #f5d54a;
+        padding: 12px;
+        font-size: clamp(32px, 7vw, 58px);
+        line-height: 1;
+        letter-spacing: 0;
+      }
+      h2 {
+        margin: 0 0 10px;
+        color: #f5d54a;
+        font-size: 24px;
+      }
+      p {
+        margin: 0;
+        color: rgba(247, 243, 223, 0.9);
+        font-size: 17px;
+        line-height: 1.65;
+      }
+      section {
+        margin-top: 16px;
+        padding: 18px;
+        background: rgba(15, 24, 18, 0.78);
+        border: 2px solid rgba(247, 243, 223, 0.18);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .card {
+        padding: 16px;
+        background: rgba(255, 255, 255, 0.08);
+        border-left: 5px solid #f5d54a;
+      }
+      ol, ul {
+        margin: 8px 0 0;
+        padding-left: 22px;
+        line-height: 1.65;
+      }
+      li { margin: 5px 0; }
+      a.button {
+        display: inline-block;
+        margin-top: 14px;
+        padding: 12px 18px;
+        color: #111812;
+        background: #f5d54a;
+        font-weight: 900;
+        text-decoration: none;
+      }
+      .note {
+        color: rgba(247, 243, 223, 0.74);
+        font-size: 14px;
+      }
+      @media (max-width: 680px) {
+        main { width: min(100vw - 18px, 960px); padding-top: 12px; }
+        .grid { grid-template-columns: 1fr; }
+        section, header { padding: 14px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>我的世界杯</h1>
+        <p>这不是传统只比进球的足球游戏。你的目标是用足球改变球场：自由创造里画出草、花、白线和看台座椅；比赛模式里抢球涂地，时间结束时覆盖面积更大的队伍获胜。</p>
+        <a class="button" href="/">进入游戏</a>
+      </header>
+
+      <section class="grid">
+        <div class="card">
+          <h2>自由创造模式</h2>
+          <ul>
+            <li>带球经过泥地，足球轨迹会生成草、花或白线。</li>
+            <li>把球踢进球门会切换足球种类。</li>
+            <li>瞄准看台投球，球落到哪一排就在哪一排生成座椅。</li>
+            <li>更换球场会清空创作内容并重置位置。</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h2>比赛模式</h2>
+          <ul>
+            <li>红队和蓝队抢同一个球，球在谁脚下就涂成谁的颜色。</li>
+            <li>普通球不能覆盖对方颜色，进球后获得 30 秒强化球，可以反涂对方区域。</li>
+            <li>可选 3、5、10 分钟，默认 3 分钟。</li>
+            <li>结束时先比覆盖面积；面积相同才比较进球数。</li>
+          </ul>
+        </div>
+      </section>
+
+      <section>
+        <h2>双人联机</h2>
+        <ol>
+          <li>在同一台电脑启动本地服务，手机和电脑连接同一个网络。</li>
+          <li>进入游戏后选择球场和比赛时长，点击“双人联机”。</li>
+          <li>创建后会显示一个邀请链接；复制给另一名玩家，双方打开同一个房间。</li>
+          <li>两个设备分别加入红队和蓝队后即可 1v1 对战，每人控制一个球员。</li>
+        </ol>
+        <p class="note">联机房间由当前本地服务保存；刷新或关闭服务会结束房间。</p>
+      </section>
+
+      <section>
+        <h2>操作</h2>
+        <p>电脑：WASD 移动，鼠标控制视角，Shift 冲刺，Space 短踢，Q 蓄力射门或投球，V 切换视角。手机：左侧摇杆移动，右半屏滑动视角，右侧按钮冲刺、踢球、射门或切换视角。</p>
+      </section>
+    </main>
+  </body>
+</html>

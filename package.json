@@ -1,0 +1,15 @@
+{
+  "name": "my-world-cup",
+  "version": "0.6.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check.mjs",
+    "browser-check": "node scripts/browser-check.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  }
+}

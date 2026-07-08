@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>我的世界杯</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main id="gameRoot">
+      <canvas id="gameCanvas" aria-label="我的世界杯 three.js 游戏画面"></canvas>
+      <section id="modeSelect" aria-label="模式选择">
+        <strong>我的世界杯</strong>
+        <p id="modeGoal">自由创造：用足球画草、花、白线并建看台。比赛模式：红蓝抢球涂地，时间结束覆盖面积更大的一方获胜。</p>
+        <div id="modeStadium">Atlanta Stadium</div>
+        <select id="stadiumSelect" aria-label="选择球场"></select>
+        <label id="durationField">
+          <span id="durationLabel">比赛时长</span>
+          <select id="matchDurationSelect" aria-label="选择比赛时长"></select>
+        </label>
+        <button id="creativeModeButton" type="button">自由创造</button>
+        <button id="matchModeButton" type="button">比赛模式</button>
+        <button id="multiplayerModeButton" type="button">双人联机</button>
+        <a id="gameplayLink" href="/gameplay.html" target="_blank" rel="noreferrer">玩法说明</a>
+        <div id="roomPanel" class="hidden" aria-live="polite">
+          <b id="roomTitle">联机房间</b>
+          <span id="roomCode"></span>
+          <button id="copyInviteLinkButton" type="button">复制邀请链接</button>
+          <div class="room-actions">
+            <button id="joinRedButton" type="button">加入红队</button>
+            <button id="joinBlueButton" type="button">加入蓝队</button>
+          </div>
+        </div>
+      </section>
+      <section id="hud" aria-label="游戏状态">
+        <div class="brand" id="brandLabel">我的世界杯</div>
+        <div class="stat full-info"><span id="scoreTitle">比分</span><strong id="scoreLabel">0</strong></div>
+        <div class="stat full-info ball-info"><span id="ballTitle">当前球</span><strong id="ballLabel">草球</strong></div>
+        <div class="stat full-info stadium-info"><span id="stadiumTitle">球场</span><strong id="stadiumLabel">Atlanta Stadium</strong></div>
+        <div class="stat full-info paint-info"><span id="paintTitle">创作面积</span><strong id="paintCount">0</strong></div>
+        <div class="stat full-info dribble-info"><span id="dribbleTitle">连续带球</span><strong id="dribbleDistance">0m</strong></div>
+        <div class="stat full-info match-info"><span id="matchTimeTitle">比赛时间</span><strong id="matchTimeLabel">3:00</strong></div>
+        <div class="stat full-info match-info"><span id="matchAreaTitle">覆盖面积</span><strong id="matchAreaLabel">红 0 / 蓝 0</strong></div>
+        <div class="stat full-info match-info"><span id="powerTitle">强化球</span><strong id="powerLabel">无</strong></div>
+        <div class="stat meter essential"><span id="staminaTitle">体力</span><strong id="staminaValue">100%</strong><i><b id="staminaFill"></b></i></div>
+        <div class="stat meter essential"><span id="kickTitle">踢球蓄力</span><strong id="kickValue">0%</strong><i><b id="kickFill"></b></i></div>
+        <div class="stat meter essential"><span id="throwTitle">投球蓄力</span><strong id="throwValue">0%</strong><i><b id="throwFill"></b></i></div>
+        <div class="stat full-info version-info"><span id="versionTitle">版本</span><strong id="versionLabel">v0.6.3</strong></div>
+        <button id="languageButton" class="hud-button" type="button">EN</button>
+        <button id="tutorialButton" class="hud-button full-info" type="button">重新教学</button>
+      </section>
+      <div id="matchClock" aria-label="比赛剩余时间">3:00</div>
+      <section id="tutorial" aria-label="教学关卡">
+        <strong id="tutorialTitle">教学 1/6</strong>
+        <span id="tutorialText">WASD 移动到球旁，Shift 可以冲刺。</span>
+      </section>
+      <section id="stadiumToast" aria-live="polite"></section>
+      <div id="reticle" aria-hidden="true"></div>
+      <section id="controls" aria-label="操作提示">
+        <span>WASD</span><span id="controlMove">移动</span>
+        <span>Shift</span><span id="controlSprint">冲刺耗体力</span>
+        <span id="controlMouseKey">鼠标</span><span id="controlLook">视角</span>
+        <span>Space</span><span id="controlKick">蓄力踢球</span>
+        <span>Q</span><span id="controlThrow">蓄力投球</span>
+        <span id="controlGoalKey">进球</span><span id="controlGoal">切换皮球</span>
+        <span>M</span><span id="controlMusic">音乐开关</span>
+        <span>T</span><span id="controlStadium">换场清场</span>
+        <span>V</span><span id="controlView">视角</span>
+        <span>R</span><span id="controlRecall">召回</span>
+      </section>
+      <button id="lockButton" type="button">点击进入球场</button>
+      <section id="touchControls" aria-label="移动端触控">
+        <div id="touchStick" class="touch-pad"><span></span></div>
+        <div id="touchButtons">
+          <button id="touchSprint" type="button">跑</button>
+          <button id="touchKick" type="button">踢</button>
+          <button id="touchThrow" type="button">投</button>
+          <button id="touchRecall" type="button">回</button>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
