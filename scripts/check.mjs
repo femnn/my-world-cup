@@ -30,7 +30,7 @@ import {
 } from "../src/core.js";
 
 const state = createGameState();
-assert.equal(GAME_VERSION, "0.6.3");
+assert.equal(GAME_VERSION, "0.6.4");
 assert.equal(DEFAULT_MATCH_DURATION, 180, "match mode should default to 3 minutes");
 assert.deepEqual(MATCH_DURATION_OPTIONS, [180, 300, 600], "match mode should expose 3, 5, and 10 minute options");
 assert.equal(currentBallType(state).id, "grass");
@@ -444,4 +444,4 @@ assert.equal(BALL_TYPES.length, 3);
 clearPaint(state);
 assert.equal(state.painted.size, 0, "clear should remove all painted tiles");
 
-console.log("check passed: creative controls plus v0.6.3 match duration, multiplayer input, training, out-of-bounds reset, active NPC stealing, collision, winner tiebreak, power ball, NPC difficulty, and clear zones");
+console.log("check passed: creative controls plus v0.6.4 match duration, multiplayer input, training, out-of-bounds reset, active NPC stealing, collision, winner tiebreak, power ball, NPC difficulty, and clear zones");

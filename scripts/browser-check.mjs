@@ -178,7 +178,7 @@ try {
   assert.doesNotMatch(initial.controls, /E\s+换球/);
   assert.equal(initial.stats.ball.id, "grass");
   assert.equal(initial.stats.goals, 0);
-  assert.equal(initial.version, "0.6.3");
+  assert.equal(initial.version, "0.6.4");
   assert.equal(initial.stadiumOptions, 16, "stadium selection should be a full menu instead of previous/next buttons");
   assert.equal(initial.stadiumValue, "0");
   assert.deepEqual(initial.durationOptions, ["180", "300", "600"], "match duration selector should expose 3, 5, and 10 minute options");
@@ -423,6 +423,10 @@ try {
   assert.deepEqual(matchEntry.keeperColors, ["#2d65bd", "#d83a3a"], "goalkeeper shirts should match their team colors");
   assert.ok(matchEntry.visibility.every((item) => item.id === "red-player" || item.visible === false), "match training should hide teammate and enemy NPC models");
   assert.equal(matchEntry.clearViolations.length, 0, "stadium theme decorations should avoid the goal and goalkeeper clear zone");
+  const performanceSettings = await evaluate(page, `window.__myWorldCupTest.performanceSettings()`);
+  assert.ok(performanceSettings.pixelRatio <= 1, "match rendering should cap pixel ratio to reduce GPU load");
+  assert.ok(performanceSettings.networkPollInterval <= 100, "multiplayer snapshots should update often enough for smooth interpolation");
+  assert.ok(performanceSettings.hudUpdateInterval >= 80, "HUD DOM writes should be throttled instead of running every frame");
 
   const powerVisual = await evaluate(page, `window.__myWorldCupTest.powerBallVisual()`);
   assert.ok(powerVisual.scale > 1.1, "power ball should be visibly larger than a normal match ball");

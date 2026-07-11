@@ -135,6 +135,9 @@ let playStarted = false;
 let stadiumToastUntil = 0;
 let selectedMatchDuration = Number(readStorage("myWorldCupMatchDuration")) || DEFAULT_MATCH_DURATION;
 let paintDirty = true;
+const NETWORK_SEND_INTERVAL = 75;
+const NETWORK_POLL_INTERVAL = 100;
+const HUD_UPDATE_INTERVAL = 100;
 let networkMode = {
   enabled: false,
   roomId: null,
@@ -146,6 +149,13 @@ let networkMode = {
   error: null,
   paintRevision: -1
 };
+const networkVisual = {
+  cameraInitialized: false,
+  playerTarget: null,
+  ballInitialized: false
+};
+const networkBallTarget = new THREE.Vector3();
+let lastHudFrame = 0;
 let lastRoomLinks = null;
 
 const I18N = {
@@ -318,7 +328,7 @@ const renderer = new THREE.WebGLRenderer({
   antialias: false,
   preserveDrawingBuffer: true
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileLayout() ? 1.25 : 1.5));
+renderer.setPixelRatio(renderPixelRatio());
 renderer.setClearColor(0x8ec7df);
 renderer.shadowMap.enabled = false;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1000,6 +1010,7 @@ function applyLanguage() {
 function startGameMode(mode) {
   unlockAudio();
   networkMode.enabled = false;
+  resetNetworkVisuals();
   lastRoomLinks = null;
   roomPanel.classList.add("hidden");
   if (mode === "match") setMatchDuration(state, selectedMatchDuration);
@@ -1022,6 +1033,7 @@ function startGameMode(mode) {
   queuedKickPower = null;
   queuedThrowPower = null;
   queuedThrow = false;
+  resize();
   updateHud();
 }
 
@@ -1158,6 +1170,7 @@ function enterNetworkRoom(roomId, team, snapshot) {
     error: null,
     paintRevision: -1
   };
+  resetNetworkVisuals();
   applyNetworkSnapshot(snapshot);
   state.mode = "match";
   state.match.training = false;
@@ -1171,6 +1184,7 @@ function enterNetworkRoom(roomId, team, snapshot) {
   thrownSeatGroup.clear();
   applyStadiumTheme();
   focusNetworkPlayer();
+  resize();
   if (!isMobileLayout()) canvas.requestPointerLock?.();
   updateHud();
 }
@@ -1178,9 +1192,13 @@ function enterNetworkRoom(roomId, team, snapshot) {
 function applyNetworkSnapshot(snapshot) {
   if (!snapshot) return;
   const previousStadium = state.stadiumIndex;
+  const visualPlayer = networkVisual.cameraInitialized
+    ? { x: state.player.x, z: state.player.z, yaw: state.player.yaw }
+    : null;
   state.mode = snapshot.mode || "match";
   state.time = snapshot.time || 0;
   state.player = { ...snapshot.player };
+  if (visualPlayer) Object.assign(state.player, visualPlayer);
   state.ball = { ...snapshot.ball };
   state.goalkeepers = (snapshot.goalkeepers || []).map((keeper) => ({ ...keeper }));
   if (Array.isArray(snapshot.painted)) {
@@ -1203,16 +1221,37 @@ function applyNetworkSnapshot(snapshot) {
   focusNetworkPlayer();
 }
 
-function focusNetworkPlayer() {
+function focusNetworkPlayer(immediate = false) {
   if (!networkMode.enabled || !state.match?.players) return;
   const playerId = networkMode.team === "blue" ? "blue-a" : "red-player";
   const data = state.match.players.find((item) => item.id === playerId);
   if (!data) return;
-  state.player.x = data.x;
-  state.player.z = data.z;
-  state.player.yaw = data.yaw;
+  networkVisual.playerTarget = data;
+  if (immediate || !networkVisual.cameraInitialized) {
+    state.player.x = data.x;
+    state.player.z = data.z;
+    state.player.yaw = data.yaw;
+    networkVisual.cameraInitialized = true;
+  }
   state.player.stamina = data.stamina;
   state.player.moved = data.moved || 0;
+}
+
+function smoothNetworkPlayer(dt) {
+  const target = networkVisual.playerTarget;
+  if (!networkMode.enabled || !target) return;
+  const alpha = 1 - Math.exp(-Math.max(dt, 0) * 14);
+  state.player.x = THREE.MathUtils.lerp(state.player.x, target.x, alpha);
+  state.player.z = THREE.MathUtils.lerp(state.player.z, target.z, alpha);
+  state.player.yaw = lerpAngle(state.player.yaw, target.yaw, alpha);
+}
+
+function resetNetworkVisuals() {
+  networkVisual.cameraInitialized = false;
+  networkVisual.playerTarget = null;
+  networkVisual.ballInitialized = false;
+  for (const mesh of goalkeeperMeshes) mesh.userData.networkPositionInitialized = false;
+  for (const mesh of matchPlayerMeshes.values()) mesh.userData.networkPositionInitialized = false;
 }
 
 function networkPlayerInput({
@@ -1240,8 +1279,10 @@ function networkPlayerInput({
 
 function updateNetworkRoom(input) {
   const now = performance.now();
-  if (!networkMode.enabled || !networkMode.roomId) return;
-  if (!networkMode.sending && now - networkMode.lastSend > 100) {
+  if (!networkMode.enabled || !networkMode.roomId) return false;
+  let sentInput = false;
+  if (!networkMode.sending && now - networkMode.lastSend > NETWORK_SEND_INTERVAL) {
+    sentInput = true;
     networkMode.sending = true;
     networkMode.lastSend = now;
     fetch(`/api/rooms/${encodeURIComponent(networkMode.roomId)}/input`, {
@@ -1254,7 +1295,7 @@ function updateNetworkRoom(input) {
       networkMode.sending = false;
     });
   }
-  if (!networkMode.polling && now - networkMode.lastPoll > 150) {
+  if (!networkMode.polling && now - networkMode.lastPoll > NETWORK_POLL_INTERVAL) {
     const scoresBefore = (state.match?.scores?.red || 0) + (state.match?.scores?.blue || 0);
     networkMode.polling = true;
     networkMode.lastPoll = now;
@@ -1280,6 +1321,7 @@ function updateNetworkRoom(input) {
         networkMode.polling = false;
       });
   }
+  return sentInput;
 }
 
 function toggleCameraMode() {
@@ -1448,6 +1490,7 @@ function loop() {
   }
   if (keys.has("Space")) kickCharge = clamp(kickCharge + dt * 0.72, 0.05, 1);
   if (keys.has("KeyQ")) throwCharge = clamp(throwCharge + dt * 0.58, 0.05, 1);
+  smoothNetworkPlayer(dt);
   updateCamera();
   aimTarget = computeAimTarget();
   const movingForward = keys.has("KeyW") || keys.has("ArrowUp") || touchMove.forward;
@@ -1457,13 +1500,15 @@ function loop() {
   const wasMoving = movingForward || movingBack || movingLeft || movingRight;
   if (networkMode.enabled) {
     const input = networkPlayerInput({ movingForward, movingBack, movingLeft, movingRight });
-    updateNetworkRoom(input);
+    const sentInput = updateNetworkRoom(input);
     if (wasMoving) addProgress("moved");
-    if (queuedKickPower !== null) playSound("kick", queuedKickPower);
-    if (queuedThrow) playSound("kick", queuedThrowPower ?? 0.5);
-    queuedKickPower = null;
-    queuedThrowPower = null;
-    queuedThrow = false;
+    if (sentInput) {
+      if (queuedKickPower !== null) playSound("kick", queuedKickPower);
+      if (queuedThrow) playSound("kick", queuedThrowPower ?? 0.5);
+      queuedKickPower = null;
+      queuedThrowPower = null;
+      queuedThrow = false;
+    }
     focusNetworkPlayer();
     handleFinishedMatchMenu();
     syncScene(dt);
@@ -1549,8 +1594,13 @@ function syncScene(dt = 0) {
   player.visible = state.mode !== "match" && controls.cameraMode === "third";
   syncMatchPlayers();
 
-  ball.position.set(state.ball.x, BALL_RADIUS, state.ball.z);
-  ball.position.y = state.ball.y ?? BALL_RADIUS;
+  networkBallTarget.set(state.ball.x, state.ball.y ?? BALL_RADIUS, state.ball.z);
+  if (networkMode.enabled && networkVisual.ballInitialized) {
+    ball.position.lerp(networkBallTarget, 1 - Math.exp(-Math.max(dt, 0) * 15));
+  } else {
+    ball.position.copy(networkBallTarget);
+    networkVisual.ballInitialized = networkMode.enabled;
+  }
   ball.rotation.x = state.ball.spin;
   ball.rotation.z = -state.ball.spin * 0.55;
   updateBallMaterials();
@@ -1570,8 +1620,11 @@ function syncScene(dt = 0) {
   updateParticles(dt);
   updateThrowArc();
   updateStadiumToast();
-  updateCamera();
-  updateHud();
+  const now = performance.now();
+  if (now - lastHudFrame >= HUD_UPDATE_INTERVAL) {
+    lastHudFrame = now;
+    updateHud();
+  }
 }
 
 function updateStadiumToast() {
@@ -1582,28 +1635,35 @@ function updateStadiumToast() {
 
 function syncGoalkeepers() {
   const theme = getStats(state).stadium;
-  const themePrimary = new THREE.Color(theme.primary);
-  const themeAccent = new THREE.Color(theme.accent);
   for (let i = 0; i < goalkeeperMeshes.length; i += 1) {
     const data = state.goalkeepers[i];
     const mesh = goalkeeperMeshes[i];
     if (!data || !mesh) continue;
-    const teamPrimary = state.mode === "match"
-      ? new THREE.Color(data.side === "north" ? 0x2d65bd : 0xd83a3a)
-      : themePrimary;
-    const teamAccent = state.mode === "match"
-      ? new THREE.Color(data.side === "north" ? 0x17396f : 0x8f2d25)
-      : themeAccent;
-    mesh.position.x = data.x + (data.diveX || 0) * ((data.dive || 0) > 0 ? 1 : 0);
-    mesh.position.y = (data.diveY || 0) * ((data.dive || 0) > 0 ? 1 : 0);
-    mesh.position.z = data.z;
+    const primaryHex = state.mode === "match" ? (data.side === "north" ? 0x2d65bd : 0xd83a3a) : theme.primary;
+    const accentHex = state.mode === "match" ? (data.side === "north" ? 0x17396f : 0x8f2d25) : theme.accent;
+    const visualKey = `${state.mode}:${theme.id}:${data.side}`;
+    if (mesh.userData.uniformVisualKey !== visualKey) {
+      const teamPrimary = new THREE.Color(primaryHex);
+      const teamAccent = new THREE.Color(accentHex);
+      mesh.traverse((item) => {
+        if (!item.isMesh || !item.userData.uniform) return;
+        item.material.color.copy(item.userData.uniform === "primary" ? teamPrimary : teamAccent);
+      });
+      mesh.userData.uniformVisualKey = visualKey;
+    }
+    const targetX = data.x + (data.diveX || 0) * ((data.dive || 0) > 0 ? 1 : 0);
+    const targetY = (data.diveY || 0) * ((data.dive || 0) > 0 ? 1 : 0);
+    if (networkMode.enabled && mesh.userData.networkPositionInitialized) {
+      mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, targetX, 0.28);
+      mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, targetY, 0.28);
+      mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, data.z, 0.28);
+    } else {
+      mesh.position.set(targetX, targetY, data.z);
+      mesh.userData.networkPositionInitialized = networkMode.enabled;
+    }
     mesh.rotation.y = data.yaw;
     const pulse = data.blocked > 0 ? 1.12 : 1;
     mesh.scale.set(pulse, 1 + (data.diveY || 0) * 0.3, 1);
-    mesh.traverse((item) => {
-      if (!item.isMesh || !item.userData.uniform) return;
-      item.material.color.copy(item.userData.uniform === "primary" ? teamPrimary : teamAccent);
-    });
   }
 }
 
@@ -1622,8 +1682,15 @@ function syncMatchPlayers() {
     }
     const visibleInTraining = !state.match.training || data.controlledBy === "player";
     mesh.visible = visibleInTraining && !(data.id === localPlayerId && controls.cameraMode === "first");
-    mesh.position.set(data.x, 0, data.z);
-    mesh.rotation.y = data.yaw;
+    if (networkMode.enabled && mesh.userData.networkPositionInitialized) {
+      mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, data.x, 0.3);
+      mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, data.z, 0.3);
+      mesh.rotation.y = lerpAngle(mesh.rotation.y, data.yaw, 0.3);
+    } else {
+      mesh.position.set(data.x, 0, data.z);
+      mesh.rotation.y = data.yaw;
+      mesh.userData.networkPositionInitialized = networkMode.enabled;
+    }
     const hasBall = state.match.possessionPlayerId === data.id;
     mesh.scale.setScalar(hasBall ? 1.08 : 1);
   }
@@ -1634,19 +1701,29 @@ function updateBallMaterials() {
     const team = state.match.possessionTeam || state.match.lastTouchTeam;
     const empowered = state.match.powerTeam && state.time < state.match.powerUntil;
     ball.scale.setScalar(empowered ? 1.18 + Math.sin(state.time * 12) * 0.035 : 1);
-    ball.children[0].material.color.set(team === "blue" ? 0x2d65bd : 0xd83a3a);
+    const visualKey = `match:${team}:${Boolean(empowered)}`;
+    if (ball.userData.visualKey !== visualKey) {
+      ball.children[0].material.color.set(team === "blue" ? 0x2d65bd : 0xd83a3a);
+      for (let i = 1; i < ball.children.length; i += 1) {
+        if (ball.children[i].userData.powerAura) {
+          ball.children[i].visible = Boolean(empowered);
+        } else {
+          ball.children[i].material.color.set(empowered ? 0xf5d54a : 0xf7f3df);
+        }
+      }
+      ball.userData.visualKey = visualKey;
+    }
     for (let i = 1; i < ball.children.length; i += 1) {
       if (ball.children[i].userData.powerAura) {
-        ball.children[i].visible = Boolean(empowered);
-        ball.children[i].rotation.y = state.time * 3 + i;
-        continue;
+        if (empowered) ball.children[i].rotation.y = state.time * 3 + i;
       }
-      ball.children[i].material.color.set(empowered ? 0xf5d54a : 0xf7f3df);
     }
     return;
   }
   ball.scale.setScalar(1);
   const type = currentBallType(state);
+  const visualKey = `creative:${type.id}`;
+  if (ball.userData.visualKey === visualKey) return;
   ball.children[0].material.color.set(type.color);
   const panelColors = {
     grass: [0x174f24, 0xe7ffe0],
@@ -1660,6 +1737,7 @@ function updateBallMaterials() {
     }
     ball.children[i].material.color.set(panelColors[i % panelColors.length]);
   }
+  ball.userData.visualKey = visualKey;
 }
 
 function createTileMesh(tile) {
@@ -2772,10 +2850,22 @@ function playNoise(duration, gainValue) {
 function resize() {
   const width = window.innerWidth;
   const height = window.innerHeight;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileLayout() ? 1.25 : 1.5));
+  renderer.setPixelRatio(renderPixelRatio());
   renderer.setSize(width, height, false);
   camera.aspect = width / height;
   camera.updateProjectionMatrix();
+}
+
+function renderPixelRatio() {
+  const qualityCap = networkMode.enabled || state.mode === "match"
+    ? 1
+    : (isMobileLayout() ? 1.15 : 1.35);
+  return Math.min(window.devicePixelRatio || 1, qualityCap);
+}
+
+function lerpAngle(current, target, alpha) {
+  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+  return current + delta * alpha;
 }
 
 function voxelMaterial(kind) {
@@ -3016,6 +3106,12 @@ window.__myWorldCupTest = {
   toggleCamera: toggleCameraMode,
   renderedTileCount: () => renderedTiles.size,
   shadowEnabled: () => renderer.shadowMap.enabled,
+  performanceSettings: () => ({
+    pixelRatio: renderer.getPixelRatio(),
+    networkSendInterval: NETWORK_SEND_INTERVAL,
+    networkPollInterval: NETWORK_POLL_INTERVAL,
+    hudUpdateInterval: HUD_UPDATE_INTERVAL
+  }),
   teamTileChildCount: () => {
     const tile = { key: "perf", gx: 0, gz: 0, x: 0, z: 0, kind: "team-red", team: "red", seed: 0.4 };
     const mesh = createTileMesh(tile);
